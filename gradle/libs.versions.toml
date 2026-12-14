@@ -1,0 +1,21 @@
+[versions]
+kotlin = "2.5.0"
+spring-boot = "4.2.0"
+nahuatl-shared = "0.4.0"
+testcontainers = "2.0.5"
+wiremock = "3.13.2"
+kover = "0.9.11"
+
+[libraries]
+nahuatl-shared = { module = "mx.edu.orizaba.nahuatlcorpus:nahuatl-shared", version.ref = "nahuatl-shared" }
+testcontainers-mongodb = { module = "org.testcontainers:testcontainers-mongodb", version.ref = "testcontainers" }
+testcontainers-kafka = { module = "org.testcontainers:testcontainers-kafka", version.ref = "testcontainers" }
+testcontainers-junit = { module = "org.testcontainers:testcontainers-junit-jupiter", version.ref = "testcontainers" }
+wiremock = { module = "org.wiremock:wiremock-standalone", version.ref = "wiremock" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-spring = { id = "org.jetbrains.kotlin.plugin.spring", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }

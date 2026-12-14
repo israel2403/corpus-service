@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: corpus-service
+  mongodb:
+    uri: ${CORPUS_MONGODB_URI}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${IDENTITY_JWKS_URI:http://identity-service.identity-staging.svc.cluster.local/oauth2/jwks}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,mongodb
+corpus:
+  kafka:
+    enabled: ${CORPUS_KAFKA_ENABLED:true}
+    bootstrap: ${CORPUS_KAFKA_BOOTSTRAP:}
+    username: ${CORPUS_KAFKA_USERNAME:}
+    password: ${CORPUS_KAFKA_PASSWORD:}
+    ca-path: ${CORPUS_KAFKA_CA_PATH:}
