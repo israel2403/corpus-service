@@ -19,7 +19,7 @@ management:
         enabled: true
       group:
         readiness:
-          include: readinessState,mongodb
+          include: readinessState,mongo
 corpus:
   kafka:
     enabled: ${CORPUS_KAFKA_ENABLED:true}

@@ -51,7 +51,7 @@ class MongoCorpusStore(private val client: MongoClient) : CorpusStore {
         releases.createIndex(ascending("entryIds"))
         processed.createIndex(ascending("eventId"), IndexOptions().unique(true))
         // Explicit creation keeps transactions usable on a brand-new database.
-        listOf(speakers, working, mapping, coordination).forEach { collection ->
+        listOf(speakers, workingStates, mapping, coordination).forEach { collection ->
             try {
                 db.createCollection(collection.namespace.collectionName)
             } catch (error: MongoCommandException) {
@@ -146,18 +146,19 @@ class MongoCorpusStore(private val client: MongoClient) : CorpusStore {
             counts("byVariant"), counts("byCategory"), counts("byKind"), counts("bySex"), counts("byAgeGroup"))
     }
 
+    // withTransaction cannot return null, so "already exists" is an empty Optional.
     override fun freeze(id: String, filter: EntryFilter, at: String): Release? = client.startSession().use { session ->
         session.withTransaction({
             lock(session)
-            if (releases.find(session, eq("_id", id)).first() != null) return@withTransaction null
+            if (releases.find(session, eq("_id", id)).first() != null) return@withTransaction java.util.Optional.empty<Release>()
             val match = filter.query()
             val ids = entries.find(session, match).projection(include("_id")).sort(ascending("_id"))
                 .map { it.getString("_id") }.toList()
             val release = Release(at, ids.size, filter, ids)
             releases.insertOne(session, encode(id, release))
             entries.updateMany(session, match, addToSet("releases", id))
-            release
-        }, transactionOptions)
+            java.util.Optional.of(release)
+        }, transactionOptions).orElse(null)
     }
 
     override fun release(id: String): Release? = releases.find(eq("_id", id)).first()?.decode<Release>()
