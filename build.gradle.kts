@@ -27,6 +27,11 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
     implementation("org.springframework.boot:spring-boot-starter-data-mongodb")
     implementation("org.apache.kafka:kafka-clients")
+    constraints {
+        // Fix Kafka compression CVE-2026-106451, CVE-2026-108106 and CVE-2026-93451.
+        implementation(libs.kafka.lz4)
+        implementation(libs.kafka.snappy)
+    }
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-kotlinx-serialization-json")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
