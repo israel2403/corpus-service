@@ -7,6 +7,8 @@ wiremock = "3.13.2"
 kover = "0.9.11"
 
 [libraries]
+kafka-lz4 = { module = "at.yawk.lz4:lz4-java", version = "1.11.4" }
+kafka-snappy = { module = "org.xerial.snappy:snappy-java", version = "1.1.10.9" }
 nahuatl-shared = { module = "mx.edu.orizaba.nahuatlcorpus:nahuatl-shared", version.ref = "nahuatl-shared" }
 testcontainers-mongodb = { module = "org.testcontainers:testcontainers-mongodb", version.ref = "testcontainers" }
 testcontainers-kafka = { module = "org.testcontainers:testcontainers-kafka", version.ref = "testcontainers" }
