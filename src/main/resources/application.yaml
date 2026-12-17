@@ -27,3 +27,15 @@ corpus:
     username: ${CORPUS_KAFKA_USERNAME:}
     password: ${CORPUS_KAFKA_PASSWORD:}
     ca-path: ${CORPUS_KAFKA_CA_PATH:}
+
+logging:
+  exception-conversion-word: "%nopex"
+  structured:
+    format:
+      console: ${LOG_FORMAT:ecs}
+    ecs:
+      service:
+        name: ${spring.application.name}
+        environment: ${LOG_ENVIRONMENT:local}
+    json:
+      exclude: error.stack_trace,error.message
