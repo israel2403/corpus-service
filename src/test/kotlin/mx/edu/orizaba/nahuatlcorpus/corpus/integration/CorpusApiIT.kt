@@ -121,7 +121,10 @@ class CorpusApiIT {
     }
 
     companion object {
+        // CI hosts run the kernel in FIPS mode; Ubuntu's OpenSSL in the image then aborts mongod
+        // (the cluster's StatefulSet sets the same variable).
         @Container @JvmField val mongo = MongoDBContainer("mongo:8.0.40-noble").withReplicaSet()
+            .withEnv("OPENSSL_FORCE_FIPS_MODE", "0")
         private val signing = ECKeyGenerator(Curve.P_384).keyID("test-key").generate()
         private val jwks = WireMockServer(WireMockConfiguration.options().dynamicPort())
 

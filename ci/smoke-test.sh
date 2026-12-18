@@ -18,8 +18,9 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' HUP TERM
 docker network create "$run_id" >/dev/null
+# OPENSSL_FORCE_FIPS_MODE=0: the CI host runs in FIPS mode (as in the cluster's StatefulSet).
 docker run -d --name "$db" --network "$run_id" --network-alias mongo \
-    mongo:8.0 >/dev/null
+    -e OPENSSL_FORCE_FIPS_MODE=0 mongo:8.0.40-noble >/dev/null
 attempt=0
 until docker exec "$db" mongosh --quiet --eval 'db.adminCommand({ping: 1}).ok' >/dev/null 2>&1; do
     attempt=$((attempt + 1))
