@@ -104,7 +104,10 @@ class CorpusKafkaMongoIT {
     }
 
     companion object {
+        // CI hosts run the kernel in FIPS mode; Ubuntu's OpenSSL in the image then aborts mongod
+        // (the cluster's StatefulSet sets the same variable).
         @Container @JvmField val mongo = MongoDBContainer("mongo:8.0.40-noble").withReplicaSet()
+            .withEnv("OPENSSL_FORCE_FIPS_MODE", "0")
         @Container @JvmField val kafka = KafkaContainer("apache/kafka:4.0.0")
     }
 }
