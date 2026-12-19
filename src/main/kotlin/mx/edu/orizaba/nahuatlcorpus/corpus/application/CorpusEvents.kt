@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import mx.edu.orizaba.nahuatlcorpus.corpus.domain.Audio
+import mx.edu.orizaba.nahuatlcorpus.corpus.domain.CleanedAudio
 import mx.edu.orizaba.nahuatlcorpus.corpus.domain.Decision
 import mx.edu.orizaba.nahuatlcorpus.corpus.domain.EntryText
 import mx.edu.orizaba.nahuatlcorpus.corpus.domain.Metadata
@@ -31,6 +32,7 @@ class CorpusEvents(private val store: CorpusStore) {
                 "identity.users" -> setOf("UserRegistered", "UserUpdated")
                 "recording.contributions" -> setOf("ContributionAnnounced", "TakeStored", "ContributionSubmitted", "ContributionDeleted")
                 "review.verdicts" -> setOf("TakeVerdictGiven", "CorrectionRequested", "ReviewClosed")
+                "audio.cleaned" -> setOf("TakeCleaned")
                 else -> emptySet()
             }
             if (event.type !in types) return@process
@@ -50,7 +52,7 @@ class CorpusEvents(private val store: CorpusStore) {
             if (event.type == "CorrectionRequested") return@process
             val at = Instant.parse(event.occurredAt).toString()
             val current = projection.working(id)
-            if (topic == "review.verdicts" && !current.sinceDelete(at)) return@process
+            if (topic in setOf("review.verdicts", "audio.cleaned") && !current.sinceDelete(at)) return@process
             val updated = when (event.type) {
                 "ContributionAnnounced" -> current.copy(metadata = Metadata(
                     "REG-" + data.text("publicCode").toLong().toString().padStart(6, '0'),
@@ -61,11 +63,18 @@ class CorpusEvents(private val store: CorpusStore) {
                 "ContributionSubmitted" -> current.copy(submitted = true)
                 "TakeStored" -> {
                     val number = data.text("number").toInt().also { require(it in 1..3) }
-                    val hash = requireNotNull(Sha256.fromHex(data.text("sha256")).getOrNull()).toHex()
+                    val hash = data.sha256("sha256")
                     val uri = "s3://recordings/original/${hash.take(2)}/${hash.substring(2, 4)}/$hash.wav"
                     val take = Take(number, data.text("style"), data.text("durationMs").toLong(),
                         Audio(uri, hash, "wav", data.text("sampleRate").toInt()))
                     current.copy(takes = current.takes + (number to take))
+                }
+                "TakeCleaned" -> {
+                    val original = data.sha256("originalSha256")
+                    val uri = data.text("cleanedUri").also { require(cleanedUri.matches(it)) }
+                    val copy = CleanedAudio(uri, data.sha256("cleanedSha256"), data.text("method"),
+                        data.text("methodVersion"), data.text("snrBeforeDb").toDouble(), data.text("snrAfterDb").toDouble())
+                    current.copy(cleaned = current.cleaned + (original to copy))
                 }
                 "TakeVerdictGiven" -> {
                     val number = data.text("takeNumber").toInt().also { require(it in 1..3) }
@@ -75,7 +84,7 @@ class CorpusEvents(private val store: CorpusStore) {
                 "ReviewClosed" -> current.copy(review = Review(data.text("result"), data.text("correctTakes").toInt(),
                     Instant.parse(data.text("closedAt")).toString()))
                 "ContributionDeleted" -> current.copy(
-                    metadata = null, submitted = false, takes = emptyMap(), admittedAt = null, deletedAt = at,
+                    metadata = null, submitted = false, takes = emptyMap(), cleaned = emptyMap(), admittedAt = null, deletedAt = at,
                     verdicts = current.verdicts.filterValues { Instant.parse(it.at) > Instant.parse(at) },
                     review = current.review?.takeIf { Instant.parse(it.closedAt) > Instant.parse(at) },
                 )
@@ -91,4 +100,9 @@ class CorpusEvents(private val store: CorpusStore) {
     private fun JsonObject.optionalText(key: String): String? =
         (get(key)?.takeUnless { it == JsonNull } as? JsonPrimitive)?.content
     private fun JsonObject.uuid(key: String) = UUID.fromString(text(key)).toString()
+    private fun JsonObject.sha256(key: String) = requireNotNull(Sha256.fromHex(text(key)).getOrNull()).toHex()
+
+    private companion object {
+        val cleanedUri = Regex("^s3://cleaned/[a-z0-9-]+/[0-9a-f]{2}/[0-9a-f]{2}/[0-9a-f]{64}\\.wav$")
+    }
 }

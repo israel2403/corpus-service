@@ -8,6 +8,8 @@ import mx.edu.orizaba.nahuatlcorpus.corpus.application.Envelope
 internal const val recording = "recording.contributions"
 internal const val review = "review.verdicts"
 internal const val identity = "identity.users"
+internal const val cleaning = "audio.cleaned"
+internal val takeHash = "abcd" + "0".repeat(60)
 internal const val started = "2026-12-14T10:00:00Z"
 internal const val closed = "2026-12-14T11:00:00Z"
 internal const val later = "2026-12-14T12:00:00Z"
@@ -37,9 +39,20 @@ internal class RecordingFixture(
         put("notes", "Nota privada")
     }
 
-    fun take(number: Int) = contribution(recording, "TakeStored", started) {
+    fun take(number: Int, sha256: String = takeHash) = contribution(recording, "TakeStored", started) {
         put("number", number); put("style", listOf("NORMAL", "SLOWER", "EXPRESSIVE")[number - 1])
-        put("durationMs", 1000); put("sha256", "abcd" + "0".repeat(60)); put("sampleRate", 44_100)
+        put("durationMs", 1000); put("sha256", sha256); put("sampleRate", 44_100)
+    }
+
+    fun cleaned(
+        original: String,
+        at: String = closed,
+        version: String = "3.0.3",
+        uri: String = "s3://cleaned/noisereduce-sg/${original.take(2)}/${original.substring(2, 4)}/$original.wav",
+    ) = contribution(cleaning, "TakeCleaned", at) {
+        put("number", 1); put("originalSha256", original); put("cleanedUri", uri)
+        put("cleanedSha256", "e".repeat(64)); put("method", "noisereduce-sg"); put("methodVersion", version)
+        put("durationMs", 1000); put("snrBeforeDb", 12.5); put("snrAfterDb", 20.25)
     }
 
     fun submit() = contribution(recording, "ContributionSubmitted", started)
