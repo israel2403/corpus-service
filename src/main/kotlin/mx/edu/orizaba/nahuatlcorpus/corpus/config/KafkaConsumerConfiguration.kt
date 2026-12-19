@@ -65,4 +65,4 @@ private fun scramLogin(username: String, password: String): String {
         "username=${quote(username)} password=${quote(password)};"
 }
 
-internal val corpusTopics = listOf("recording.contributions", "review.verdicts", "identity.users")
+internal val corpusTopics = listOf("recording.contributions", "review.verdicts", "identity.users", "audio.cleaned")

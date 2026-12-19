@@ -42,7 +42,7 @@ class CorpusKafkaMongoIT {
             val a = RecordingFixture()
             val b = RecordingFixture(user = a.user, code = 46, category = "saludos", kind = "PHRASE")
             val c = RecordingFixture(code = 47, variant = "other")
-            val all = a.messages(1) + b.messages(2) + c.messages(3)
+            val all = a.messages(1) + b.messages(2) + c.messages(3) + a.cleaned(takeHash)
             val collections = listOf("corpus_entries", "working_contributions", "speaker_ids", "speakers", "processed_events")
             fun snapshot(): Map<String, List<Document>> = collections.associateWith { name ->
                 db.getCollection(name).find().sort(Document("_id", 1)).toList()
@@ -70,6 +70,8 @@ class CorpusKafkaMongoIT {
                 replay("corpus-test", all.size)
                 assertEquals(all.size.toLong(), messages.countDocuments())
                 val original = snapshot()
+                val cleanedTake = store.list(EntryFilter(), null).entries.single { it.first == a.id }.second.takes.single()
+                assertEquals("s3://cleaned/noisereduce-sg/ab/cd/$takeHash.wav", cleanedTake.cleaned?.uri)
                 replay("corpus-replay", all.size)
                 assertEquals(original, snapshot())
 

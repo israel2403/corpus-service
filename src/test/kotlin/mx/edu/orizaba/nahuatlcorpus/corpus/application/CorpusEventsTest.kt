@@ -60,6 +60,50 @@ class CorpusEventsTest {
         }
     }
 
+    @Test
+    fun cleanedCopiesJoinTheirTakesWhicheverEventArrivesFirst() {
+        val record = RecordingFixture()
+        val first = "11" + "1".repeat(62)
+        val second = "22" + "2".repeat(62)
+        apply(record.cleaned(second))
+        apply(record.userSnapshot(), record.announce(), record.take(1, first), record.take(2, second), record.submit(),
+            record.verdict(1, true), record.verdict(2, true), record.close("PARTIAL", 2))
+        var takes = store.entries.getValue(record.id).takes
+        assertNull(takes[0].cleaned)
+        assertEquals("s3://cleaned/noisereduce-sg/22/22/$second.wav", takes[1].cleaned?.uri)
+        assertEquals("s3://recordings/original/22/22/$second.wav", takes[1].audio.uri)
+
+        val late = record.cleaned(first)
+        apply(late, late)
+        takes = store.entries.getValue(record.id).takes
+        assertEquals(CleanedAudio("s3://cleaned/noisereduce-sg/11/11/$first.wav", "e".repeat(64), "noisereduce-sg",
+            "3.0.3", 12.5, 20.25), takes[0].cleaned)
+
+        apply(record.cleaned(first, version = "4.0"))
+        assertEquals("4.0", store.entries.getValue(record.id).takes[0].cleaned?.methodVersion)
+    }
+
+    @Test
+    fun deletionDropsCleanedCopiesAndIgnoresOlderOnes() {
+        val record = RecordingFixture()
+        record.messages(3).forEach { it.sendTo(events) }
+        apply(record.cleaned(takeHash), record.delete())
+        assertTrue(store.states.getValue(record.id).cleaned.isEmpty())
+        apply(record.cleaned(takeHash, at = closed))
+        assertTrue(store.states.getValue(record.id).cleaned.isEmpty())
+    }
+
+    @Test
+    fun cleanedEventsMustPointIntoTheCleanedBucket() {
+        val record = RecordingFixture()
+        for (uri in listOf("s3://recordings/original/ab/cd/$takeHash.wav", "https://example.invalid/a.wav",
+                "s3://cleaned/noisereduce-sg/ab/cd/$takeHash.wav?x")) {
+            assertFails { record.cleaned(takeHash, uri = uri).sendTo(events) }
+        }
+        assertFails { record.cleaned("not-a-hash").sendTo(events) }
+        assertTrue(store.states.isEmpty())
+    }
+
     private fun apply(vararg messages: Message) = messages.forEach { it.sendTo(events) }
 
     private class MemoryStore : CorpusStore, Projection {

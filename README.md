@@ -1,7 +1,8 @@
 # Corpus service
 
 Corpus service builds the pseudonymous Náhuatl corpus in MongoDB. It consumes
-`recording.contributions`, `review.verdicts`, and `identity.users` in group `corpus`.
+`recording.contributions`, `review.verdicts`, `identity.users`, and `audio.cleaned` in
+group `corpus`.
 Kafka offsets are committed only after MongoDB commits both the projection and the
 event ID. A failed record pauses its partition for a retry while other partitions
 can continue.
@@ -18,6 +19,13 @@ UUID appears in the corpus and its API. Source names, email addresses, notes and
 reviewer identities are discarded. Speaker `sex` and `ageGroup` are null because
 identity-service does not collect them yet. Takes reference content-addressed WAV
 objects under `s3://recordings/original/`. Audio stays in object storage.
+
+Each take also has `cleaned`, the noise-reduced copy made by audio-cleaning-service
+(`TakeCleaned` on `audio.cleaned`), or null until it exists. It holds `uri`
+(`s3://cleaned/<method>/…`), `sha256`, `method`, `methodVersion`, `snrBeforeDb`
+and `snrAfterDb`. Copies are kept by the original's SHA-256, so they join their take
+whichever event arrives first. A newer method version replaces an older copy, and a
+deletion drops them. The original stays the reference audio.
 
 ## API
 

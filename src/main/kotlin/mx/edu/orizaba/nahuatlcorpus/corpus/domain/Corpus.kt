@@ -13,8 +13,16 @@ data class EntryText(val original: String, val spanish: String?, val translation
 data class Speaker(val pseudoId: String, val sex: String? = null, val ageGroup: String? = null)
 @Serializable
 data class Audio(val uri: String, val sha256: String, val format: String, val sampleRate: Int)
+/** The noise-reduced copy of a take, made by audio-cleaning-service. The original is kept. */
 @Serializable
-data class Take(val number: Int, val style: String, val durationMs: Long, val audio: Audio)
+data class CleanedAudio(
+    val uri: String, val sha256: String, val method: String, val methodVersion: String,
+    val snrBeforeDb: Double, val snrAfterDb: Double,
+)
+@Serializable
+data class Take(
+    val number: Int, val style: String, val durationMs: Long, val audio: Audio, val cleaned: CleanedAudio? = null,
+)
 @Serializable
 data class Review(val result: String, val correctTakes: Int, val closedAt: String)
 @Serializable
@@ -48,6 +56,8 @@ data class Working(
     val metadata: Metadata? = null,
     val submitted: Boolean = false,
     val takes: Map<Int, Take> = emptyMap(),
+    /** Cleaned copies by the original's SHA-256, so they apply whichever event arrives first. */
+    val cleaned: Map<String, CleanedAudio> = emptyMap(),
     val verdicts: Map<Int, Decision> = emptyMap(),
     val review: Review? = null,
     val admittedAt: String? = null,
@@ -59,6 +69,7 @@ data class Working(
         val closed = review ?: return null
         if (!submitted || closed.result !in setOf("COMPLETE", "PARTIAL") || closed.correctTakes <= 0) return null
         val accepted = takes.values.filter { verdicts[it.number]?.correct == true }.sortedBy(Take::number)
+            .map { it.copy(cleaned = cleaned[it.audio.sha256]) }
         if (accepted.size != closed.correctTakes) return null
         return Entry(info.code, info.variant, info.kind, info.category, info.text, info.speaker,
             accepted, closed, releases, admittedAt ?: closed.closedAt, updatedAt ?: closed.closedAt)
